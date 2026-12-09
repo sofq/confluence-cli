@@ -21,6 +21,7 @@ func RegisterAll(root *cobra.Command) {
 	root.AddCommand(inline_commentsCmd)
 	root.AddCommand(labelsCmd)
 	root.AddCommand(pagesCmd)
+	root.AddCommand(slidesCmd)
 	root.AddCommand(space_permissionsCmd)
 	root.AddCommand(space_role_modeCmd)
 	root.AddCommand(space_rolesCmd)
