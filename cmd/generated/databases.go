@@ -920,36 +920,6 @@ var databases_get_views = &cobra.Command{
 	},
 }
 
-var databases_get_entries = &cobra.Command{
-	Use:   "get-entries",
-	Short: "Get entries for database",
-	Long:  "Returns the entries (rows) of a database, with optional filtering, sorting,\nand cursor-based pagination. Entry values are keyed by field ID; use\nGet fields for database (`GET /databases/{id}/fields`) to map field IDs to\nnames.\n\nFiltering is expressed with bracket-scoped query parameters keyed on field\nID. The exact operators vary by field type and are documented on the\n`filter` parameter. Multiple filters are combined with AND. Unsupported\noperators and non-filterable fields return distinct structured `400`\nresponses.\n\nPagination uses opaque, offset-based continuation tokens and is best effort\nwhile a database is changing. Concurrent inserts, deletes, or changes to a\nsort value can cause duplicate or omitted rows across pages. Restart from\nthe first page when a consistent export is required.\n\nResults are based on the database, not a particular view. A view's filters,\nsorting, grouping, and field visibility do not affect the response.\n\n> **Consistency:** Responses may not immediately reflect recent changes.\nClients requiring read-after-write confirmation should poll with bounded backoff.\n\n> **Experimental:** This operation is experimental and may change in backwards-incompatible ways without notice.\n\n**[Permissions](https://confluence.atlassian.com/x/_AozKw) required**:\nPermission to view the database and its corresponding space.",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		c, err := client.FromContext(cmd.Context())
-		if err != nil {
-			return err
-		}
-		id, _ := cmd.Flags().GetString("id")
-		if strings.TrimSpace(id) == "" {
-			apiErr := &cferrors.APIError{
-				ErrorType: "validation_error",
-				Message:   "--id must not be empty",
-			}
-			apiErr.WriteJSON(os.Stderr)
-			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
-		}
-		path := fmt.Sprintf("/databases/%s/entries", url.PathEscape(id))
-		query := client.QueryFromFlags(cmd, "limit", "cursor", "sort", "filter")
-
-		code := c.Do(cmd.Context(), "GET", path, query, nil)
-
-		if code != 0 {
-			return &cferrors.AlreadyWrittenError{Code: code}
-		}
-		return nil
-	},
-}
-
 var databases_get_entry_by_id = &cobra.Command{
 	Use:   "get-entry-by-id",
 	Short: "Get entry by id",
@@ -981,6 +951,184 @@ var databases_get_entry_by_id = &cobra.Command{
 		query := client.QueryFromFlags(cmd)
 
 		code := c.Do(cmd.Context(), "GET", path, query, nil)
+
+		if code != 0 {
+			return &cferrors.AlreadyWrittenError{Code: code}
+		}
+		return nil
+	},
+}
+
+var databases_get_entries = &cobra.Command{
+	Use:   "get-entries",
+	Short: "Get entries for database",
+	Long:  "Returns the entries (rows) of a database, with optional filtering, sorting,\nand cursor-based pagination. Entry values are keyed by field ID; use\nGet fields for database (`GET /databases/{id}/fields`) to map field IDs to\nnames.\n\nFiltering is expressed with bracket-scoped query parameters keyed on field\nID. The exact operators vary by field type and are documented on the\n`filter` parameter. Multiple filters are combined with AND. Unsupported\noperators and non-filterable fields return distinct structured `400`\nresponses.\n\nPagination uses opaque, offset-based continuation tokens and is best effort\nwhile a database is changing. Concurrent inserts, deletes, or changes to a\nsort value can cause duplicate or omitted rows across pages. Restart from\nthe first page when a consistent export is required.\n\nResults are based on the database, not a particular view. A view's filters,\nsorting, grouping, and field visibility do not affect the response.\n\n> **Consistency:** Responses may not immediately reflect recent changes.\nClients requiring read-after-write confirmation should poll with bounded backoff.\n\n> **Experimental:** This operation is experimental and may change in backwards-incompatible ways without notice.\n\n**[Permissions](https://confluence.atlassian.com/x/_AozKw) required**:\nPermission to view the database and its corresponding space.",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := client.FromContext(cmd.Context())
+		if err != nil {
+			return err
+		}
+		id, _ := cmd.Flags().GetString("id")
+		if strings.TrimSpace(id) == "" {
+			apiErr := &cferrors.APIError{
+				ErrorType: "validation_error",
+				Message:   "--id must not be empty",
+			}
+			apiErr.WriteJSON(os.Stderr)
+			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+		}
+		path := fmt.Sprintf("/databases/%s/entries", url.PathEscape(id))
+		query := client.QueryFromFlags(cmd, "limit", "cursor", "sort", "filter")
+
+		code := c.Do(cmd.Context(), "GET", path, query, nil)
+
+		if code != 0 {
+			return &cferrors.AlreadyWrittenError{Code: code}
+		}
+		return nil
+	},
+}
+
+var databases_create_entries = &cobra.Command{
+	Use:   "create-entries",
+	Short: "Create entries for database",
+	Long:  "> **Early access:** Entry writes are available only on enrolled Confluence\n> sites. Other sites return `403 FEATURE_NOT_ENABLED`. OAuth scopes alone\n> don't enable access.\n\nCreates entries (rows) in an existing database, appending them in input\norder. Entry values are keyed by field ID; use Get fields for database\n(`GET /databases/{id}/fields`) to map field IDs to names and select options.\nText, number, checkbox, date, and select fields are writable.\n\nOmitted fields use their configured defaults, where applicable. Explicit\nclears suppress defaults. Each entry must supply at least one field value.\nThe batch is validated and saved as a single operation; validation failures\ndo not persist partial results. Success returns entry IDs and zero-based\nrequest indexes.\n\nThese operations don't deduplicate requests or replay saved responses.\nRetrying can create duplicate entries. After `WRITE_OUTCOME_UNKNOWN`, a\ngateway failure, or a lost response, the write may have saved. Reconcile\nbefore deciding to retry.\n\n> **Consistency:** Responses may not immediately reflect recent changes.\nClients requiring read-after-write confirmation should poll with bounded backoff.\nAn immediate read cannot prove that a write failed.\n\n> **Experimental:** This operation is experimental and may change in backwards-incompatible ways without notice.\n\n**[Permissions](https://confluence.atlassian.com/x/_AozKw) required**:\nPermission to view and edit the database and view its corresponding space.",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := client.FromContext(cmd.Context())
+		if err != nil {
+			return err
+		}
+		id, _ := cmd.Flags().GetString("id")
+		if strings.TrimSpace(id) == "" {
+			apiErr := &cferrors.APIError{
+				ErrorType: "validation_error",
+				Message:   "--id must not be empty",
+			}
+			apiErr.WriteJSON(os.Stderr)
+			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+		}
+		path := fmt.Sprintf("/databases/%s/entries", url.PathEscape(id))
+		query := client.QueryFromFlags(cmd)
+
+		var bodyReader io.Reader
+		bodyStr, _ := cmd.Flags().GetString("body")
+		if bodyStr == "-" {
+			bodyReader = os.Stdin
+		} else if bodyStr != "" {
+			if strings.HasPrefix(bodyStr, "@") {
+				filename := strings.TrimPrefix(bodyStr, "@")
+				if filename == "" {
+					apiErr := &cferrors.APIError{
+						ErrorType: "validation_error",
+						Message:   "--body @<filename> requires a filename after @",
+					}
+					apiErr.WriteJSON(os.Stderr)
+					return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+				}
+				f, err := os.Open(filename)
+				if err != nil {
+					apiErr := &cferrors.APIError{
+						ErrorType: "validation_error",
+						Message:   "cannot open body file: " + err.Error(),
+					}
+					apiErr.WriteJSON(os.Stderr)
+					return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+				}
+				defer f.Close()
+				bodyReader = f
+			} else {
+				bodyReader = strings.NewReader(bodyStr)
+			}
+		} else if !c.DryRun {
+			// Check if stdin has data (guard against Stat failure to avoid nil dereference).
+			// Skip in dry-run mode to avoid hanging on empty stdin pipes in non-terminal contexts.
+			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
+				bodyReader = os.Stdin
+			}
+		}
+		if bodyReader == nil && !c.DryRun {
+			apiErr := &cferrors.APIError{
+				ErrorType: "validation_error",
+				Message:   "POST request requires a body; use --body '{...}', --body @file, or pipe JSON to stdin",
+			}
+			apiErr.WriteJSON(os.Stderr)
+			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+		}
+		code := c.Do(cmd.Context(), "POST", path, query, bodyReader)
+
+		if code != 0 {
+			return &cferrors.AlreadyWrittenError{Code: code}
+		}
+		return nil
+	},
+}
+
+var databases_update_entries = &cobra.Command{
+	Use:   "update-entries",
+	Short: "Update entries for database",
+	Long:  "> **Early access:** Entry writes are available only on enrolled Confluence\n> sites. Other sites return `403 FEATURE_NOT_ENABLED`. OAuth scopes alone\n> don't enable access.\n\nUpdates entries (rows) in a database. Each entry supplies its ID and values\nkeyed by field ID; use Get fields for database (`GET /databases/{id}/fields`)\nto map field IDs to names and select options. Text, number, checkbox, date,\nand select fields are writable.\n\nSupplied values replace the corresponding cell values, including the\ncomplete selection for select fields. Omitted fields remain unchanged;\nexplicit clears remove values without reapplying defaults. The batch is\nvalidated and saved as a single operation; validation failures do not\npersist partial results. Success returns entry IDs and zero-based request\nindexes.\n\nThese operations don't deduplicate requests or replay saved responses.\nRetrying can overwrite intervening edits. After `WRITE_OUTCOME_UNKNOWN`, a\ngateway failure, or a lost response, the write may have saved. Reconcile\nbefore deciding to retry.\n\n> **Consistency:** Responses may not immediately reflect recent changes.\nClients requiring read-after-write confirmation should poll with bounded backoff.\nAn immediate read cannot prove that a write failed.\n\n> **Experimental:** This operation is experimental and may change in backwards-incompatible ways without notice.\n\n**[Permissions](https://confluence.atlassian.com/x/_AozKw) required**:\nPermission to view and edit the database and view its corresponding space.",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := client.FromContext(cmd.Context())
+		if err != nil {
+			return err
+		}
+		id, _ := cmd.Flags().GetString("id")
+		if strings.TrimSpace(id) == "" {
+			apiErr := &cferrors.APIError{
+				ErrorType: "validation_error",
+				Message:   "--id must not be empty",
+			}
+			apiErr.WriteJSON(os.Stderr)
+			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+		}
+		path := fmt.Sprintf("/databases/%s/entries", url.PathEscape(id))
+		query := client.QueryFromFlags(cmd)
+
+		var bodyReader io.Reader
+		bodyStr, _ := cmd.Flags().GetString("body")
+		if bodyStr == "-" {
+			bodyReader = os.Stdin
+		} else if bodyStr != "" {
+			if strings.HasPrefix(bodyStr, "@") {
+				filename := strings.TrimPrefix(bodyStr, "@")
+				if filename == "" {
+					apiErr := &cferrors.APIError{
+						ErrorType: "validation_error",
+						Message:   "--body @<filename> requires a filename after @",
+					}
+					apiErr.WriteJSON(os.Stderr)
+					return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+				}
+				f, err := os.Open(filename)
+				if err != nil {
+					apiErr := &cferrors.APIError{
+						ErrorType: "validation_error",
+						Message:   "cannot open body file: " + err.Error(),
+					}
+					apiErr.WriteJSON(os.Stderr)
+					return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+				}
+				defer f.Close()
+				bodyReader = f
+			} else {
+				bodyReader = strings.NewReader(bodyStr)
+			}
+		} else if !c.DryRun {
+			// Check if stdin has data (guard against Stat failure to avoid nil dereference).
+			// Skip in dry-run mode to avoid hanging on empty stdin pipes in non-terminal contexts.
+			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
+				bodyReader = os.Stdin
+			}
+		}
+		if bodyReader == nil && !c.DryRun {
+			apiErr := &cferrors.APIError{
+				ErrorType: "validation_error",
+				Message:   "PATCH request requires a body; use --body '{...}', --body @file, or pipe JSON to stdin",
+			}
+			apiErr.WriteJSON(os.Stderr)
+			return &cferrors.AlreadyWrittenError{Code: cferrors.ExitValidation}
+		}
+		code := c.Do(cmd.Context(), "PATCH", path, query, bodyReader)
 
 		if code != 0 {
 			return &cferrors.AlreadyWrittenError{Code: code}
@@ -1291,6 +1439,12 @@ func init() {
 	databases_get_views.Flags().String("cursor", "", "Opaque, offset-based continuation token obtained from `_links.next` or the\n`Link` response header. A cursor is scoped to the database, collection\nendpoint, filters, sort, and page size that produced it. Reusing a\nwell-formed cursor with any different query context returns\n`CURSOR_QUERY_MISMATCH`; malformed or structurally invalid cursors return\n`INVALID_CURSOR`, and a decoded but unsupported version returns\n`UNSUPPORTED_CURSOR_VERSION`.\n\nCursor versions remain decodable for at least 24 hours, but the API does\nnot promise TTL-expiration detection. Cursors are continuation state, not\ncaller-scoped credentials, and authorization is re-evaluated on every\nrequest. Their query-context fingerprint is unsigned and must not be\ntreated as authentication or tamper protection.\n\nPagination is best effort under concurrent mutation. Inserts, deletes, or\nchanges to sort values can cause duplicate or omitted rows; restart from\nthe first page when a consistent export is required.")
 	databasesCmd.AddCommand(databases_get_views)
 
+	databases_get_entry_by_id.Flags().String("id", "", "The Confluence content ID of the database, represented as an ASCII decimal-digit string.")
+	databases_get_entry_by_id.MarkFlagRequired("id")
+	databases_get_entry_by_id.Flags().String("entryId", "", "The ID of the entry to be returned.")
+	databases_get_entry_by_id.MarkFlagRequired("entryId")
+	databasesCmd.AddCommand(databases_get_entry_by_id)
+
 	databases_get_entries.Flags().String("id", "", "The Confluence content ID of the database, represented as an ASCII decimal-digit string.")
 	databases_get_entries.MarkFlagRequired("id")
 	databases_get_entries.Flags().String("limit", "", "Maximum number of results to return. The value must be a positive integer\nwithout a sign, decimal point, or leading zero. The default is 50 and the\nmaximum is 250.")
@@ -1299,11 +1453,15 @@ func init() {
 	databases_get_entries.Flags().String("filter", "", "Filters entries by field value. Bracket-scoped on field ID, for example\n`filter[fieldId]=value`. The grammar forms are:\n- `filter[fieldId]=value` (implicit equality)\n- `filter[fieldId]=eq:value` (explicit equality)\n- `filter[fieldId]=in:value1,value2`\n- `filter[fieldId]=$empty`\n- `filter[fieldId][gte|lte|gt|lt]=value` (date and number fields only)\n\nThe supported capability matrix is:\n\n| Field type | Operators |\n| --- | --- |\n| `text` | `eq`, `$empty` |\n| `number` | `eq`, `in`, `gte`, `lte`, `gt`, `lt`, `$empty` |\n| `checkbox` | `eq` |\n| `date` | `eq`, `gte`, `lte`, `gt`, `lt`, `$empty` |\n| `select` | `eq`, `in`, `$empty` |\n| `user`, `pageLink`, `jiraIssue`, `entryLink` | `eq`, `in`, `$empty` |\n| `attachment` | `$empty` only |\n| all other field types | not filterable |\n\nBare equality and `eq:` use projected scalar identifiers; `in:` uses\na comma-separated list of those identifiers. Text and reference-field\nvalues remain strings even when they resemble booleans, `null`,\nnumbers, operators, or sentinels. Checkbox accepts only boolean\nequality, and an unset checkbox is treated as `false`. Date values\nmust match the field's `includesTime` mode: `YYYY-MM-DD` for a\ndate-only field, or an offset-bearing datetime for a datetime field.\nNumber values are canonical finite decimals.\n\nAn initial `<prefix>:` is operator-like only when the colon is not\nimmediately followed by `/`, so a URL such as `https://example.com`\nis an ordinary bare literal. A recognized leading `eq:` or `in:`\nselects that operator; any unknown operator-like prefix is an\nunsupported operator. Use explicit equality to escape a literal\ncontaining such a prefix, for example `eq:foo:bar`. A leading `$` is\nreserved for sentinels: `$empty` is accepted only where the matrix\nlists it, while `eq:$value` compares the literal string `$value`. An\nunknown bare `$...` value returns `INVALID_FILTER`. The `in:` syntax\ntreats every comma as a value delimiter and provides no escaping for\ncommas within a member. Use equality for a single comma-bearing\nliteral; such a literal cannot be included as one member of a\nmulti-value `in:` expression. An unknown operator, or an operator\nunsupported by the referenced field type, returns\n`UNSUPPORTED_FILTER_OPERATOR`. A field type with no filtering support\nreturns `FIELD_NOT_FILTERABLE`.\n\nNote: This two-level nesting pattern is not represented portably\nacross OpenAPI generators. Consumers may need to construct the\nbracket-scoped parameter names explicitly.")
 	databasesCmd.AddCommand(databases_get_entries)
 
-	databases_get_entry_by_id.Flags().String("id", "", "The Confluence content ID of the database, represented as an ASCII decimal-digit string.")
-	databases_get_entry_by_id.MarkFlagRequired("id")
-	databases_get_entry_by_id.Flags().String("entryId", "", "The ID of the entry to be returned.")
-	databases_get_entry_by_id.MarkFlagRequired("entryId")
-	databasesCmd.AddCommand(databases_get_entry_by_id)
+	databases_create_entries.Flags().String("id", "", "The Confluence content ID of the database, represented as an ASCII decimal-digit string.")
+	databases_create_entries.MarkFlagRequired("id")
+	databases_create_entries.Flags().String("body", "", "request body (JSON string, @file, or - for stdin)")
+	databasesCmd.AddCommand(databases_create_entries)
+
+	databases_update_entries.Flags().String("id", "", "The Confluence content ID of the database, represented as an ASCII decimal-digit string.")
+	databases_update_entries.MarkFlagRequired("id")
+	databases_update_entries.Flags().String("body", "", "request body (JSON string, @file, or - for stdin)")
+	databasesCmd.AddCommand(databases_update_entries)
 
 	databases_get_classification_level.Flags().String("id", "", "The ID of the database for which classification level should be returned.")
 	databases_get_classification_level.MarkFlagRequired("id")
